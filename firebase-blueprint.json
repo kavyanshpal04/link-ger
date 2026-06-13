@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "uploadedFile": {
+      "title": "UploadedFile",
+      "description": "Metadata for a file uploaded by a user that has been converted into a shareable link.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique base62/short ID for safe url sharing."
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original file name."
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "Total file size in bytes."
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Standard IANA MIME type."
+        },
+        "filePath": {
+          "type": "string",
+          "description": "Path to the binary in server storage."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who uploaded the file."
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "Email address of the file owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of file upload."
+        },
+        "downloadCount": {
+          "type": "number",
+          "description": "Number of times this file has been viewed/downloaded."
+        },
+        "isApk": {
+          "type": "boolean",
+          "description": "Flag indicating if the uploaded file is an Android APK package."
+        },
+        "aiSummary": {
+          "type": "string",
+          "description": "Optional AI-generated summary or content analysis of the file."
+        }
+      },
+      "required": [
+        "id",
+        "fileName",
+        "fileSize",
+        "mimeType",
+        "filePath",
+        "ownerId",
+        "ownerEmail",
+        "createdAt",
+        "downloadCount",
+        "isApk"
+      ]
+    }
+  },
+  "firestore": {
+    "uploadedFiles/{fileId}": {
+      "schema": "uploadedFile",
+      "description": "Collection tracking all uploaded files and their corresponding download links/metadata."
+    }
+  }
+}

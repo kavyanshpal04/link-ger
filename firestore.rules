@@ -1,0 +1,87 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net - Default Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Validation helper for uploadedFiles
+    function isValidUploadedFile(data) {
+      return data.keys().hasAll([
+        'id', 'fileName', 'fileSize', 'mimeType', 'filePath', 
+        'ownerId', 'ownerEmail', 'createdAt', 'downloadCount', 'isApk'
+      ]) 
+      && data.id is string && data.id.size() >= 4 && data.id.size() <= 128
+      && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 512
+      && (data.fileSize is int || data.fileSize is float) && data.fileSize >= 0
+      && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 255
+      && data.filePath is string && data.filePath.size() >= 1 && data.filePath.size() <= 1024
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+      && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 255
+      && (data.downloadCount is int || data.downloadCount is float) && data.downloadCount >= 0
+      && data.isApk is bool
+      && (!data.keys().hasAny(['aiSummary']) || (data.aiSummary is string && data.aiSummary.size() <= 10000));
+    }
+
+    // Match rules for uploadedFiles collection
+    match /uploadedFiles/{fileId} {
+      
+      // Anyone can get metadata of a shareable link to view/download it, ensuring ID is valid.
+      allow get: if isValidId(fileId);
+
+      // Secure List Queries: Users can only query/list their own files. No blanket lists.
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      // Secure Create: Standard creation with full schema validation
+      allow create: if isSignedIn() 
+        && isValidId(fileId) 
+        && isValidUploadedFile(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      // Secure Update:
+      // Split into clean, explicit update actions:
+      // 1. Increment download count (any user or visitor can increment when downloading)
+      // 2. Modify metadata / update AI Summary (only the owner)
+      allow update: if isValidUploadedFile(incoming()) && (
+        // Action 1: Visitor or Owner increments downloadCount
+        (incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount']) 
+         && incoming().downloadCount == existing().downloadCount + 1)
+        
+        // Action 2: Owner updates aiSummary or metadata
+        || (isOwner(existing().ownerId) 
+            && incoming().diff(existing()).affectedKeys().hasAll(['aiSummary']) 
+            && (incoming().diff(existing()).affectedKeys().hasOnly(['aiSummary']) 
+                || incoming().diff(existing()).affectedKeys().hasOnly(['aiSummary', 'downloadCount']))
+            && incoming().ownerId == existing().ownerId
+            && incoming().createdAt == existing().createdAt)
+      );
+
+      // Secure Delete: Only the owner is allowed to delete their shareable file links
+      allow delete: if isValidId(fileId) && isOwner(existing().ownerId);
+    }
+  }
+}

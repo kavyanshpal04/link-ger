@@ -1,0 +1,6 @@
+{
+  "name": "File Share Link Generator",
+  "description": "Upload files of any local format (APKs, images, documents, videos) to instantly convert them into fast, secure, shareable download links featuring custom QR codes, in-place previews, and advanced server-side Gemini file analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
